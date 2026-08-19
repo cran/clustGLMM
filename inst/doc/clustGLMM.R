@@ -80,7 +80,9 @@ if (requireNamespace("kableExtra", quietly = TRUE) & requireNamespace("dplyr", q
 }
 
 ## ----workflow-diagram, fig.cap="Typical workflow with **clustGLMM** and key functions.", out.width="100%", dev="png"----
-if (requireNamespace("DiagrammeR", quietly = TRUE) & 
+if (file.exists("workflow-diagram.png")) {
+  knitr::include_graphics("workflow-diagram.png")
+} else if (requireNamespace("DiagrammeR", quietly = TRUE) &
     requireNamespace("DiagrammeRsvg", quietly = TRUE) & 
     requireNamespace("rsvg", quietly = TRUE)) {
   graph <- DiagrammeR::grViz("digraph {
@@ -147,6 +149,10 @@ if (requireNamespace("DiagrammeR", quietly = TRUE) &
   rsvg::rsvg_png(charToRaw(svg_text), file = file.path(tempdir(), "workflow-diagram.png"))
   knitr::include_graphics(file.path(tempdir(), "workflow-diagram.png"))
 }else{
+  png(file.path(tempdir(), "workflow-diagram.png"), width = 918, height = 708,
+      units = "px")
+  plot.new()
+  dev.off()
   knitr::include_graphics(file.path(tempdir(), "workflow-diagram.png"))
 }
 
@@ -453,6 +459,7 @@ matplot(x = newdata$age, y = lwr, type = "l", col = COL, lwd = 2, lty = 2, add =
 matplot(x = newdata$age, y = upr, type = "l", col = COL, lwd = 2, lty = 2, add = TRUE)
 legend("topleft", legend = 1:3, title = "Cluster", col = COL, lwd = 3, lty = 1, bty = "n")
 
-## ----final, include=FALSE---------------------------------------------------------------
+## ----final, include=FALSE-----------------------------------------------------
 par(opar)
+options(oldopt)
 
