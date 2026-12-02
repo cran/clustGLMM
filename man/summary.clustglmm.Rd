@@ -8,13 +8,19 @@ Compute the Summary Statistics of \code{clustGLMM} Output
 Computes and prints the summary statistics for objects of class \code{"clustglmm"}, the output from function \code{\link{clustGLMM}}.
 }
 \usage{
-\method{summary}{clustglmm}(object, ...)
-\method{print}{summary.clustglmm}(x, which = c("mcmc", "inv_param", "clust_param"), chains = 1L, 
-      clusters, pattern = "", ...)
+\method{summary}{clustglmm}(object, burnin = 0, thin = 1, ...)
+\method{print}{summary.clustglmm}(x, which = c("mcmc", "accept", "inv_param", "clust_param"), chains = 1L,
+      clusters, pattern = "", max_nchar_details = 25, ...)
 }
 \arguments{
   \item{object}{
 an object of class \code{"clustglmm"} (as returned by function \code{\link{clustGLMM}}).
+}
+  \item{burnin}{
+the length of burn-in period (default 0), i.e., the number of initial samples to omit.
+}
+  \item{thin}{
+thinning rate (default 1); only every \code{thin}th value is kept (must be a positive integer). 
 }
   \item{x}{
 an object of class \code{"summary.clustglmm"} (as returned by the \code{summary} method for \code{"clustglmm"} objects) .
@@ -33,8 +39,12 @@ a pattern to be used for matching with \code{\link[base]{grep}} among
 parameter names to include in the summary, an empty string by default
 (i.e., matches all names from the selected category).
 }
-  \item{...}{
-other arguments (such as \code{burnin} or \code{thin} for \code{\link{as_coda}}).
+  \item{max_nchar_details}{
+a maximal number of characters for details to be printed in the additional column, if longer the last three characters are replaced with "...".
+If lower than 4, then such column of details is not added.
+}
+\item{...}{
+further arguments passed to or from other methods.
 }
 }
 \details{
@@ -42,6 +52,7 @@ other arguments (such as \code{burnin} or \code{thin} for \code{\link{as_coda}})
   Depending on what is selected with the \code{which} argument, the following summaries are printed:
   \describe{
     \item{mcmc}{an overview of the sampled chains,}
+    \item{accept}{an evolution (samples divided into 4 segments) of the average proposal acceptance grouped by parameter type,}
     \item{clustering}{a summary of the clustering,}
     \item{inv_param}{cluster-invariant parameters,}
     \item{clust_param}{clustering-related parameters (\code{Gplus}, \code{e0}, \code{w}),}
@@ -77,7 +88,9 @@ other arguments (such as \code{burnin} or \code{thin} for \code{\link{as_coda}})
   \item{fnames}{vector of parameter names invariant to clustering,}
   \item{gnames}{cluster-specific parameter names only for cluster 1,}
   \item{lnames}{latent variable names (allocation indicators, random effects, missing values),}
-  \item{cnames}{clustering related parameter names.}
+  \item{cnames}{clustering related parameter names,}
+  \item{effect_names}{details on each model parameter to be added to summary table if \code{max_nchar_details > 3},}
+  \item{accept_summary}{a list of column means and standard deviations of \code{object$accept} and evolution of grouped average acceptance by parameter names, again each chain separately.}
 }
 \references{
 Vávra, J., Komárek, A., Grün, B., Malsiner-Walli, G. Clusterwise multivariate regression of mixed-type panel data. Stat Comput 34, 46 (2024). https://doi.org/10.1007/s11222-023-10304-5

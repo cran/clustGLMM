@@ -1037,6 +1037,17 @@ Therefore, the given outcomes are considered independent. ")
     const_proposal_a_ord = tuning$double$const_proposal_a_ord,
     const_proposal_b = tuning$double$const_proposal_b,
     const_proposal_e0 = tuning$double$const_proposal_e0,
+    df_proposal_beta_poi_fix = tuning$double$df_proposal_beta_poi_fix,
+    df_proposal_beta_poi = tuning$double$df_proposal_beta_poi,
+    df_proposal_beta_bin_fix = tuning$double$df_proposal_beta_bin_fix,
+    df_proposal_beta_bin = tuning$double$df_proposal_beta_bin,
+    df_proposal_beta_ord_fix = tuning$double$df_proposal_beta_ord_fix,
+    df_proposal_beta_ord = tuning$double$df_proposal_beta_ord,
+    df_proposal_beta_cat_fix = tuning$double$df_proposal_beta_cat_fix,
+    df_proposal_beta_cat = tuning$double$df_proposal_beta_cat,
+    df_proposal_a_ord = tuning$double$df_proposal_a_ord,
+    df_proposal_b = tuning$double$df_proposal_b,
+    df_proposal_e0 = tuning$double$df_proposal_e0,
     tolerance = tuning$double$tolerance
   )
   
@@ -1049,7 +1060,10 @@ Therefore, the given outcomes are considered independent. ")
   nparams <- numeric(nchains)
   cnames <- list()
   mcmc$param_names <- list()
+  mcmc$effect_names <- list()
   lsettings <- list()
+  dim_accept <- list()
+  nam_accept <- list()
   
   for(ch in 1:nchains){
     lsettings[[ch]] <- settings 
@@ -1076,6 +1090,147 @@ Therefore, the given outcomes are considered independent. ")
         mcmc$param_names[[ch]][[p]] <- c()
       }
     }
+    
+    ### Effect names for summary tables
+    param_names <- unlist(mcmc$param_names[[ch]], use.names = F)
+    effect_names <- rep("", length(param_names))
+    names(effect_names) <- param_names
+    mcmc$accept <- list()
+    
+    ## fixed and group effects parameters
+    for(y in names(sorted_family)){
+      k <- ifelse(sorted_family[y] == "cat", Kcat[y], 1)
+      # fixed
+      pattern <- paste0("^beta_", sorted_family[y], "_fix_", y)
+      bnames <- param_names[grep(pattern, param_names)]
+      if(length(bnames) > 0){
+        effect_names[bnames] <- rep(lfixnames[[y]], each = k)
+      }
+      
+      # group
+      pattern <- paste0("^beta_", sorted_family[y], "_", y)
+      bnames <- param_names[grep(pattern, param_names)]
+      if(length(bnames) > 0){
+        effect_names[bnames] <- rep(lgrpnames[[y]], each = k)
+      }
+    }
+    ## random effects parameters
+    if(totnran > 0){
+      #sdSigma
+      sdnames <- param_names[grep("^sdSigma", param_names)]
+      refnames <- unlist(lrannames)
+      refnames <- paste0(rep(names(sorted_family), times = lapply(lrannames, length)), 
+                         "_", refnames)
+      effect_names[sdnames] <- refnames
+      
+      #corSigma, Sigma, InvSigma
+      if(varying["InvSigma"]){
+        mat_names <- param_names[grep("Sigma\\(\\d+\\)\\[(\\d+),(\\d+)\\]", param_names)]
+        positions <- regexec("Sigma\\(\\d+\\)\\[(\\d+),(\\d+)\\]", mat_names)
+      }else{
+        mat_names <- param_names[grep("Sigma\\[(\\d+),(\\d+)\\]", param_names)]
+        positions <- regexec("Sigma\\[(\\d+),(\\d+)\\]", mat_names)
+      }
+      extracted_numbers <- matrix(unlist(regmatches(mat_names, positions)), nrow = 3)
+      coordinates <- cbind(as.numeric(extracted_numbers[2,]), as.numeric(extracted_numbers[3,]))
+      coord_names <- matrix(refnames[coordinates], ncol = 2)
+      coord_names <- paste0(coord_names[,1], "|", coord_names[,2])
+      effect_names[mat_names] <- coord_names
+      
+      ## individual original ids
+      bis <- grep("^b\\[", param_names)
+      if(length(bis) > 0){
+        effect_names[bis] <- paste0(id, "=", 
+                                    rep(names(numbered_unique_ids), each = length(refnames)),
+                                    ", ",
+                                    rep(refnames,length(numbered_unique_ids)))
+      }
+    }
+    
+    Us <- grep("^U\\[", param_names)
+    if(length(Us) > 0){
+      effect_names[Us] <- paste0(id, "=", names(numbered_unique_ids))
+    }
+    
+    nas <- grep("^naY_", param_names)
+    matisYna <- matrix(cisYna, ncol = length(sorted_family))
+    na_names <- c()
+    for(iy in 1:length(sorted_family)){
+      if(sum(matisYna[,iy])>0){
+        na_names <- c(na_names, 
+                      paste0(which(matisYna[,iy]), 
+                             ", ", id, "=",
+                             data[matisYna[,iy], id])
+                      )
+      }
+    }
+    effect_names[nas] <- na_names
+    
+    pUigs <- grep("^pUig\\(", param_names)
+    if(length(pUigs) > 0){
+      effect_names[pUigs] <- paste0(id, "=", rep(names(numbered_unique_ids), G[ch]))
+    }
+    
+    mcmc$effect_names[[ch]] <- effect_names
+    
+    # dimensions and colnames of acceptance matrix
+    dim_accept[[ch]] <- c(e0 = 1,
+                          beta_poi_fix = sum(nfix[Pois] > 0),
+                          beta_poi = sum(ngrp[Pois] > 0) * G[ch],
+                          beta_bin_fix = sum(nfix[Bins] > 0),
+                          beta_bin = sum(ngrp[Bins] > 0) * G[ch],
+                          beta_ord_fix = sum(nfix[Ords] > 0),
+                          beta_ord = sum(ngrp[Ords] > 0) * G[ch],
+                          a_ord = length(Ords) * ifelse(unname(varying["c_ord"]), G[ch], 1),
+                          beta_cat_fix = sum(nfix[Cats] > 0),
+                          beta_cat = sum(ngrp[Cats] > 0) * G[ch],
+                          b = (totnran > 0) * n,
+                          total = 0)
+    dim_accept[[ch]]["total"] <- sum(dim_accept[[ch]], na.rm = T)
+    cumdims <- cumsum(dim_accept[[ch]])
+    
+    nam_accept[[ch]] <- character(dim_accept[[ch]]["total"])
+    nam_accept[[ch]][1] <- "e0"
+    if(dim_accept[[ch]]["beta_poi_fix"] > 0){
+      nam_accept[[ch]][2:cumdims["beta_poi_fix"]] <- paste0("beta_poi_fix_", Pois[nfix[Pois] > 0])
+    }
+    if(dim_accept[[ch]]["beta_poi"] > 0){
+      nam_accept[[ch]][(cumdims["beta_poi_fix"]+1):cumdims["beta_poi"]] <- paste0(rep(paste0("beta_poi_", Pois[ngrp[Pois] > 0]), each = G[ch]),
+                                                                                  rep(paste0("(", 1:G[ch], ")"), sum(ngrp[Pois] > 0)))
+    }
+    if(dim_accept[[ch]]["beta_bin_fix"] > 0){
+      nam_accept[[ch]][(cumdims["beta_poi"]+1):cumdims["beta_bin_fix"]] <- paste0("beta_bin_fix_", Bins[nfix[Bins] > 0])
+    }
+    if(dim_accept[[ch]]["beta_bin"] > 0){
+      nam_accept[[ch]][(cumdims["beta_bin_fix"]+1):cumdims["beta_bin"]] <- paste0(rep(paste0("beta_bin_", Bins[ngrp[Bins] > 0]), each = G[ch]),
+                                                                                  rep(paste0("(", 1:G[ch], ")"), sum(ngrp[Bins] > 0)))
+    }
+    if(dim_accept[[ch]]["beta_ord_fix"] > 0){
+      nam_accept[[ch]][(cumdims["beta_bin"]+1):cumdims["beta_ord_fix"]] <- paste0("beta_ord_fix_", Ords[nfix[Ords] > 0])
+    }
+    if(dim_accept[[ch]]["beta_ord"] > 0){
+      nam_accept[[ch]][(cumdims["beta_ord_fix"]+1):cumdims["beta_ord"]] <- paste0(rep(paste0("beta_ord_", Ords[ngrp[Ords] > 0]), each = G[ch]),
+                                                                                  rep(paste0("(", 1:G[ch], ")"), sum(ngrp[Ords] > 0)))
+    }
+    if(dim_accept[[ch]]["a_ord"] > 0){
+      if(varying["c_ord"]){
+        nam_accept[[ch]][(cumdims["beta_ord"]+1):cumdims["a_ord"]] <- paste0(rep(paste0("a_ord_", Ords), each = G[ch]),
+                                                                             rep(paste0("(", 1:G[ch], ")"), length(Ords)))
+      }else{
+        nam_accept[[ch]][(cumdims["beta_ord"]+1):cumdims["a_ord"]] <- paste0("a_ord_", Ords)
+      }
+    }
+    if(dim_accept[[ch]]["beta_cat_fix"] > 0){
+      nam_accept[[ch]][(cumdims["a_ord"]+1):cumdims["beta_cat_fix"]] <- paste0("beta_cat_fix_", Cats[nfix[Cats] > 0])
+    }
+    if(dim_accept[[ch]]["beta_cat"] > 0){
+      nam_accept[[ch]][(cumdims["beta_cat_fix"]+1):cumdims["beta_cat"]] <- paste0(rep(paste0("beta_ord_", Cats[ngrp[Cats] > 0]), each = G[ch]),
+                                                                                  rep(paste0("(", 1:G[ch], ")"), sum(ngrp[Cats] > 0)))
+    }
+    if(dim_accept[[ch]]["b"] > 0){
+      nam_accept[[ch]][(cumdims["beta_cat"]+1):cumdims["b"]] <- paste0("b[", 1:n, "]")
+    }
+    
   }
 
   mcmc$draws <- list()
@@ -1113,6 +1268,7 @@ Therefore, the given outcomes are considered independent. ")
         }
       }
     }
+    cstore$accept <- double(iter * dim_accept[[ch]]["total"])
 
     ## initial values for chain ch
     initsch <- inits[[ch]]
@@ -1311,9 +1467,11 @@ Therefore, the given outcomes are considered independent. ")
          Gplus       = cstore$Gplus,
          e0          = cstore$e0,
          naY         = cstore$naY,
+         accept      = cstore$accept,
          # Tuning parameters
          vectuningdouble  = as.double(unlist(ctuning$double)),
-         vectuninginteger = as.integer(unlist(ctuning$integer))
+         vectuninginteger = as.integer(unlist(ctuning$integer)),
+         NAOK = TRUE
       )
     #)
     message(paste0("Sampling of chain ", ch, " is completed.\n"))
@@ -1670,6 +1828,12 @@ Therefore, the given outcomes are considered independent. ")
       }
       message(paste0("Saving chain ", ch, " is completed.\n"))
     }
+    
+    # Acceptance
+    mcmc$accept[[ch]] <- matrix(cmcmc$accept, nrow = iter, byrow = T)
+    mcmc$accept[[ch]] <- as.data.frame(mcmc$accept[[ch]])
+    colnames(mcmc$accept[[ch]]) <- nam_accept[[ch]]
+    
   } # end of chain
   message("All chains have been sampled.\n")
 
@@ -1754,6 +1918,8 @@ Therefore, the given outcomes are considered independent. ")
   mcmc$inits <- inits
   mcmc$last <- last
   mcmc$InitType <- ifelse(initsgiven, "given", "created")
+  
+  mcmc$dim_accept <- dim_accept
 
   mcmc$call <- c("###------------------------------------------------------------###\n")
   mcmc$call <- paste0(mcmc$call, "### Model Based Clustering for Generalized Linear Mixed Models ###\n")
@@ -1850,6 +2016,7 @@ All rows in the data are assumed to be independent as well as outcomes among the
   mcmc$call <- paste0(mcmc$call, "\nMCMC sampling: \n")
   mcmc$call <- paste0(mcmc$call, "nchains = number of sampled chains: ", nchains, "\n")
   mcmc$call <- paste0(mcmc$call, "iter = length of the chain: ", iter, "\n")
+  mcmc$call <- paste0(mcmc$call, "Overall acceptance: ", format(100*mean(unlist(mcmc$accept), na.rm = TRUE), digits = 4), "% \n") 
   mcmc$call <- paste0(mcmc$call, ifelse(initsgiven, 
                                         "Initialized with given values.", 
                                         "Initialized by a random partition."),

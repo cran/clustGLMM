@@ -2,8 +2,9 @@ plot_ACF <-
 function(mcmc, scalar_samples, 
          what, gspec, dimspec, yspec,
          burnin = 0, thin = 1, lag.max = 30, iterations, chains,
+         dolegend = FALSE, legend.pos = "topright",
          COL, move.width = 0.3, labcex = 1, whatLAB){
-  opar <- par(mar = c(3.5, 3.5, 0.8, 0.8))
+  opar <- par(mar = c(3.5, 3.5, 2, 0.8))
   on.exit(par(opar))
   
   if(missing(chains)){chains = mcmc$chains}
@@ -28,7 +29,7 @@ function(mcmc, scalar_samples,
     if(mcmc$nchains == 1){
       COL <- "grey"
     }else{
-      COL <- diverge_hcl(mcmc$nchains, c = 80, l =70)
+      COL <- diverge_hcl(mcmc$nchains, c = 80, l = 70)
     }
   }
   
@@ -37,7 +38,7 @@ function(mcmc, scalar_samples,
        ylab = "", xlab = "", type= "n")
   mtext(text = "Lag", side = 1, line = 2.5, cex = labcex)
   mtext(text = "ACF", side = 2, line = 2.5, cex = labcex)
-  #mtext(whatLAB, side = 3, line = 0.5)
+  mtext(whatLAB, side = 3, line = 0.5)
   pom <- seq(-move.width, move.width, length.out = length(chains)+1)
   posun <- (pom[1:length(chains)]+pom[2:(1+length(chains))])/2
   chcount <- 0
@@ -50,5 +51,10 @@ function(mcmc, scalar_samples,
              y0 = 0, y1 = pomACF,
              col = COL[ch], lty = 1, lwd = 1)
     abline(h = 0, col = "grey", lty = 2)
+  }
+  
+  if(dolegend){
+    legend(legend.pos, legend = chains, 
+           col = COL[chains], lty = 1, lwd = 2, bty = "n", title = "Chain", cex = 0.8)
   }
 }

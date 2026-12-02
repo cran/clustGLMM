@@ -8,7 +8,7 @@ Post-process the Chains Sampled with \code{clustGLMM}
 Sampling MCMC chains via \code{\link{clustGLMM}} assumes underlying \code{Gmax} clusters and allows for learning the true number of underlying clusters. 
 Many clusters are eventually empty and only some cluster labels survive. 
 Given random initialization, different chains may end up with different labels of non-empty clusters including their total count. 
-The function \code{post_processing} performs the post-processing suggested by Frühwirth-Schnatter (2011) and Malsiner-Walli et al (2016).
+The function \code{post_processing} performs the post-processing as explained in detail in Malsiner-Walli et al (2026).
 }
 \usage{
 post_processing(mcmc, cols, iter.max = 200, nstart = 30)
@@ -34,7 +34,7 @@ If missing, the chains are aligned to chain 1 based on the Hungarian algorithm, 
 }
 }
 \details{
-\code{post_processing} follows the post-processing suggested by Frühwirth-Schnatter (2011) and Malsiner-Walli et al. (2016) to identify the number of underlying cluster and to resolve possible issues with label-switching.
+\code{post_processing} follows the post-processing outlined in Malsiner-Walli et al. (2026) to identify the number of underlying cluster and to resolve possible issues with label-switching.
 All post-processing is done separately for each chain, keep in mind that the results among chains may differ due to different initial conditions. 
 The procedure can be divided into several steps:
 
@@ -66,7 +66,7 @@ In such case, this iteration has to be eliminated (replaced with \code{NA}), so 
 This should result in a matrix where all the values in one column  correspond to the same cluster. 
 This output matrix is called \code{clusterspec}.
 
-7) Create the matrix of posterior draws by relabelling and permuting clustering-related parameters.
+7) Create the matrix of posterior draws by relabeling and permuting clustering-related parameters.
 
 8) Update all other items saved in \code{mcmc}, see \code{\link{clustGLMM}}.
 Especially, 
@@ -93,17 +93,15 @@ cluster 4 is to become cluster 3,
 cluster 1 is to become cluster 4.
 
 If \code{perm} is missing, then labels within the first chain are fixed. 
-For remaining chains we take the posterior means of group-specific parameters and compute the root mean square errors among all couples of cluster labels (between the first and currect chain).
-The resulting cost matrix is sent to \code{\link[RcppHungarian]{HungarianSolver}} and second column of \code{$pairs} output is used as the permuation for the current chain.
-This automatic choice of \code{perm} is slowed down by the call of \code{\link{summary}} to \code{mcmc}. 
+For the remaining chains we take the posterior means of group-specific parameters and compute the root mean square errors among all pairs of cluster labels (between the first and current chain).
+The resulting cost matrix is sent to \code{\link[RcppHungarian]{HungarianSolver}} and the second column of the \code{$pairs} output is used as the permutation for the current chain.
+This automatic determination of \code{perm} is slowed down by the call of \code{\link{summary}} to \code{mcmc}.
 }
 \value{
-Both functions return back list of class \code{\link{clustGLMM}}, the same structure as \code{mcmc}, but with modified items.
+Both functions return back a list of class \code{"clustglmm"}, i.e., the same structure as \code{mcmc}, but with modified items.
 }
 \references{
-Frühwirth-Schnatter, S. (2011) Dealing with Label Switching under Model Uncertainty, John Wiley & Sons, chap 10, pp 213–239
-
-Malsiner-Walli, G., Frühwirth-Schnatter, S., Grün, B.(2016) Model-based clustering based on sparse finite Gaussian mixtures. Statistics and Computing 26:303–324. https://doi.org/10.1007/s11222-014-9500-2
+Malsiner-Walli, G., Frühwirth-Schnatter, S., Grün, B. CliPS - How to identify cluster distributions in Bayesian mixture models. TEST (2026). https://doi.org/10.1007/s11749-026-01034-7
 
 Vávra, J., Komárek, A., Grün, B., Malsiner-Walli, G. Clusterwise multivariate regression of mixed-type panel data. Stat Comput 34, 46 (2024). https://doi.org/10.1007/s11222-023-10304-5
 }
@@ -195,7 +193,7 @@ for(ch in 1:nchains){
 }
 par(oldpar)
 
-## confusion matrices with the true labelling
+## confusion matrices with the true labeling
 for(ch in 1:mcmc$nchains){
   longitudinal_mixed_type_data[,paste0("clustering",ch)] <- 
     mcmc$clustering[longitudinal_mixed_type_data[,id],ch]

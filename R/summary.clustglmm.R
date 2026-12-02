@@ -1,9 +1,9 @@
-summary.clustglmm <- function(object, ...) {
+summary.clustglmm <- function(object, burnin = 0, thin = 1, ...) {
   
-  coda <- as_coda(object, ...)
+  coda <- as_coda(object, burnin = burnin, thin = thin)
   
   # computes necessary outputs for summary
-  coda_summary <- fnames <- gnames <- cnames <- lnames <- list()
+  coda_summary <- accept_summary <- fnames <- gnames <- cnames <- lnames <- list()
   for (ch in object$chains) {
     if (anyNA(coda[[ch]])) {
       stats <- data.frame(Mean = apply(coda[[ch]], 2, mean, na.rm = TRUE),
@@ -28,6 +28,7 @@ summary.clustglmm <- function(object, ...) {
     if (output == "probs") {
       fnames[[ch]] <- c("deviance")
       gnames[[ch]] <- object$param_names[[ch]][["pUig_int"]]
+      gnames[[ch]] <- gnames[[ch]][grep("\\(1\\)", gnames[[ch]])]
       cnames[[ch]] <- c()
       lnames[[ch]] <- object$param_names[[ch]][["dev_i"]]
     } else {
@@ -45,6 +46,36 @@ summary.clustglmm <- function(object, ...) {
       
       cnames[[ch]] <- c("Gplus", "e0", paste0("w(", 1:object$G[ch], ")"))
     }
+    
+    accept_summary[[ch]] <- list()
+    accept_summary[[ch]]$cmeans <- colMeans(object$accept[[ch]], na.rm = TRUE)
+    accept_summary[[ch]]$csds <- apply(object$accept[[ch]], 2, sd, na.rm = TRUE)
+    begin_cols <- gsub("[([\\[].*$", "", colnames(object$accept[[ch]]))
+    fcol <- factor(begin_cols, levels = unique(begin_cols))
+    ithin <- seq(burnin+1, nrow(object$accept[[ch]]), by = thin)
+    # accept_summary[[ch]]$means_joined <- t(sapply(split.default(object$accept[[ch]][ithin, ], fcol), function(x){
+    #   x <- as.matrix(x)
+    #   n <- nrow(x)
+    #   breaks <- floor(seq(0,1,by=0.25)*n)
+    #   return(c(100*mean(x[(breaks[1]+1):breaks[2],], na.rm = TRUE),
+    #            100*mean(x[(breaks[2]+1):breaks[3],], na.rm = TRUE),
+    #            100*mean(x[(breaks[3]+1):breaks[4],], na.rm = TRUE),
+    #            100*mean(x[(breaks[4]+1):n,], na.rm = TRUE),
+    #            100*mean(x, na.rm = TRUE)
+    #            ))
+    # }))
+    # colnames(accept_summary[[ch]]$means_joined) <- c(
+    #   "Mean[0-25]%", "Mean[25-50]%", "Mean[50-75]%", 
+    #   "Mean[75-100]%", "Mean %")
+    accept_summary[[ch]]$minmeanmax <- t(sapply(split.default(object$accept[[ch]][ithin, ], fcol), function(x){
+      x <- as.matrix(x)
+      return(c(100*min(apply(x, 2, mean, na.rm = TRUE), na.rm = TRUE),
+               100*mean(x, na.rm = TRUE),
+               100*max(apply(x, 2, mean, na.rm = TRUE), na.rm = TRUE)
+      ))
+    }))
+    colnames(accept_summary[[ch]]$minmeanmax) <- c(
+      "Min %", "Mean %", "Max %")
   }
   
   res <- list(call = object$call,
@@ -58,7 +89,9 @@ summary.clustglmm <- function(object, ...) {
               fnames = fnames,
               gnames = gnames,
               lnames = lnames,
-              cnames = cnames)
+              cnames = cnames,
+              effect_names = object$effect_names,
+              accept_summary = accept_summary)
   
   class(res) <- "summary.clustglmm"
   return(res)

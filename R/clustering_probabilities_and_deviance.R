@@ -292,7 +292,7 @@ Working under zero offset."))
   iters <- list()
   niter <- numeric(mcmc$nchains)
   nparams <- numeric(mcmc$nchains)
-  output <- cmcmc <- cnames <- param_names <- list()
+  output <- cmcmc <- cnames <- param_names <- effect_names <- list()
   lsettings <- list()
   for(ch in chains){
     # iterations
@@ -340,6 +340,24 @@ Working under zero offset."))
         index = index + settings[p,"dimswithG"]
       }
     }
+    
+    ### Effect names for summary outputs
+    p_names <- unlist(param_names[[ch]], use.names = F)
+    eff_names <- rep("", length(p_names))
+    names(eff_names) <- p_names
+    
+    pUigs <- grep("^pUig_int\\(", p_names)
+    if(length(pUigs) > 0){
+      eff_names[pUigs] <- rep(names(numbered_unique_ids), mcmc$G[ch])
+    }
+    
+    dis <- grep("^dev_i\\[", p_names)
+    if(length(dis) > 0){
+      eff_names[dis] <- names(numbered_unique_ids)
+    }
+    
+    effect_names[[ch]] <- eff_names
+    
   }
   
   
@@ -528,6 +546,7 @@ Working under zero offset."))
   res$chains <- chains
   res$settings <- lsettings
   res$param_names <- param_names
+  res$effect_names <- effect_names
   res$n <- n
   res$N <- N
   res$numbered_unique_ids <- numbered_unique_ids

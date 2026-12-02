@@ -69,7 +69,7 @@ The indexing of probabilities is more complicated when \code{dynamic_prob = TRUE
 
 The code can handle the case where \code{data} is not sorted by ID. However, for one specific unit the data are assumed to be ordered in time. This is internally used as ordering for the dynamic probability calculation. However, we recommend to insert data also sorted by ID so that pairing rows with the probabilities obtained with \code{dynamic_prob = TRUE} is easier. 
 
-Computations are usually expensive and a division of the workload into several jobs where different chains or even subsamples are processed simultaneously might be useful. This can be achieved by setting \code{start}, \code{end} and \code{thin} differently for different jobs. However, you need to divide this on your own als also gather the results back together. To do this properly keep in mind that the used iteration numbers are created by \code{seq(start, end, by = thin)}.
+Computations are usually expensive and a division of the workload into several jobs where different chains or even subsamples are processed simultaneously might be useful. This can be achieved by setting \code{start}, \code{end} and \code{thin} differently for different jobs. However, you need to divide this on your own and also gather the results back together. To do this properly keep in mind that the used iteration numbers are created by \code{seq(start, end, by = thin)}.
 
 To approximate the \code{totnran}-dimensional integral over the random effects, we use Adaptive Gaussian Quadrature. First, the Newton-Raphson method is used to find the Taylor expansion of the log-pdf as a function of random effects. If \code{NGQ = 1} then the integral is approximated by evaluation only in the central point found by Newton-Raphson, which corresponds to simple Laplace's approximation. If \code{NGQ = 2, 3, ..., 7} then \code{hermite.he.quadrature.rules(n = NGQ, normalized = FALSE)} from package \pkg{gaussquad} is used to find the roots and weights of the Hermite quadrature rules. These are combined for every dimension of random effects, which yields \code{NGQ^totnran} points at which the log-pdf needs to be evaluated. So, think carefully whether higher approximation precision with high \code{NGQ} is worth the expensive evaluation.
 }
@@ -176,7 +176,7 @@ corr <- matrix(c(1, -0.5, -0.5, -0.4, -0.4,
                  -0.4, 0.4, 0.2, 1, 0.1,
                  -0.4, 0.5, 0.3, 0.1, 1), byrow = TRUE, ncol = 5)
 sdSigmas <- c(0.5, 0.5, 0.5, 0.5, 0.5)
-Sigma <- diag(sdSigmas) %*% corr %*% diag(sdSigmas)
+Sigma <- diag(sdSigmas) \%*\% corr \%*\% diag(sdSigmas)
 
 set.seed(27818)
 ldatanew <- generate_longitudinal_mixed_type_data(n = nnew, n_i = 4,

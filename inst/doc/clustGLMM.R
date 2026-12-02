@@ -1,5 +1,12 @@
 ## ----setup, include=FALSE---------------------------------------------------------------
-knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE, fig.path = file.path(tempdir(), "figure-latex/"))
+is_pkgdown <- identical(Sys.getenv("IN_PKGDOWN"), "true") || 
+    any(grepl("pkgdown", search()))
+if (is_pkgdown) {
+    knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE)
+} else {
+    knitr::opts_chunk$set(echo = FALSE, warning = FALSE, message = FALSE,
+                          fig.path = file.path(tempdir(), "figure-latex/"))
+}
 oldopt <- options(tinytex.verbose = TRUE, width = 90, digits = 3)
 # options(width = 110) # does not change the template
 library("kableExtra")
@@ -17,7 +24,7 @@ prettyPrint <- function(x, sep = " ", linebreak = "\n\t", width = getOption("wid
     paste(combine(x, sep, width), collapse = paste(sep, linebreak, collapse = ""))
 }  
 
-## ----prior-table, tab.cap = "Overview of prior distributions and their hyperparameters including the default values."----
+## ----prior-table------------------------------------------------------------------------
 ptab <- data.frame(Notation = c("$\\beta_{lr}^F$, $\\beta_{lr}^{(g)}$",
                                 "$\\tau_r$",
                                 "$\\beta_{lr}^F$, $\\beta_{lr}^{(g)}$",
@@ -73,11 +80,8 @@ ptab <- data.frame(Notation = c("$\\beta_{lr}^F$, $\\beta_{lr}^{(g)}$",
                                  "Component sizes",
                                  "Sparsity"),
                    check.names = FALSE)
-if (requireNamespace("kableExtra", quietly = TRUE) & requireNamespace("dplyr", quietly = TRUE)) {
-  kable(ptab, booktabs = TRUE, escape = FALSE) |> kableExtra::landscape()
-}else{
-  kable(ptab, booktabs = TRUE, escape = FALSE)
-}
+cap_text <- "Overview of prior distributions and their hyperparameters including the default values."
+kable(ptab, booktabs = TRUE, escape = FALSE, caption = cap_text)
 
 ## ----workflow-diagram, fig.cap="Typical workflow with **clustGLMM** and key functions.", out.width="100%", dev="png"----
 if (file.exists("workflow-diagram.png")) {
@@ -250,7 +254,7 @@ varying["prec_num"] <- FALSE
 save <- default_save(naY = TRUE)
 
 ## ----psurvey-defaults-3, echo=TRUE------------------------------------------------------
-param <- default_param(prec_num_rte = 15)  
+param <- default_param(prec_num_rte = 15, e0_rte = 200)  
 
 ## ----psurvey-mcmc-initial, echo=TRUE, eval=TRUE, results=FALSE--------------------------
 set.seed(12345678)
@@ -261,10 +265,17 @@ mcmc_burnin <- clustGLMM(formula, id = "i", family, data = psurvey, G = 10,
 ## ----psurvey-mcmc-burnin-plot-ng, echo=TRUE, results=FALSE, fig.align="center", fig.width=10, fig.height=4, fig.cap="Traceplots - component occupancy numbers during MCMC sampling for the 10 components.", fig.pos="H", out.width="100%"----
 plot(mcmc_burnin, ng_trace_chain_split = FALSE)
 
+## ----psurvey-mcmc-burnin-summary-accept, echo = TRUE, results = TRUE, R.options = list(digits = 4), output.lines=-(1:4)----
+print(summary(mcmc_burnin), which = "accept")
+
+## ----set-tuning-const-proposal, echo = TRUE, results = TRUE-----------------------------
+tuning <- default_tuning(const_proposal_e0 = 4.5, const_proposal_beta_poi = 2,  
+  const_proposal_beta_ord = 4, const_proposal_a_ord = 2.2, const_proposal_b = 1.5)
+
 ## ----psurvey-mcmc, echo=TRUE, results=FALSE---------------------------------------------
-set.seed(1234)
-mcmc <- clustGLMM(formula, id = "i", family, data = psurvey, G = 10, 
-                  varying = varying, save = save, param = param, iter = 1000, 
+set.seed(12345)
+mcmc <- clustGLMM(formula, id = "i", family, data = psurvey, G = 10, iter = 1000, 
+                  varying = varying, save = save, param = param, tuning = tuning,
                   inits = mcmc_burnin$last, nchains = 1, standardize = TRUE)
 
 ## ----psurvey-mcmc-print, echo = TRUE, results=TRUE--------------------------------------
@@ -292,6 +303,9 @@ print(sum_mcmc, which = "group_param", clusters = 1, pattern = "ntrips")
 
 ## ----psurvey-mcmc-pp-beta-num-1, echo = TRUE, results=TRUE, fig.align="center", fig.width=10, fig.height=4, fig.cap="The regression coefficients of income - posterior kernel density estimates, clusters distinguished by color.", fig.pos="t", out.width="100%"----
 plot(mcmc_pp, what = "beta_num", yspec = "income", which = "clusters_kerneldensity")
+
+## ----psurvey-mcmc-summary-accept, echo = TRUE, results = TRUE, R.options = list(digits = 4), output.lines=-(1:4)----
+print(sum_mcmc, which = "accept")
 
 ## ----psurvey-mcmc-summary-clust-param, echo = TRUE, results = TRUE----------------------
 print(sum_mcmc, which = "clust_param")
@@ -330,30 +344,26 @@ pred3 <- predict(mcmc_pp, newdata, y = "ntrips",
                  type = "posterior_predictive_response")            
 
 ## ----psurvey-prediction, echo=FALSE, results=FALSE, fig.align="center", fig.width=10, fig.height=4, fig.cap="Cluster-specific predictions of `ntrips`. Linear predictor (left), predicted mean response with 95% credible intervals (middle) and samples from the predictive distribution (right).", fig.pos="H", out.width="100%", echo = TRUE, eval = TRUE----
-par(mar = c(4, 4, 1, 0.5), mfrow = c(1, 3))
+par(mar = c(4, 4, 2.5, 0.5), mfrow = c(1, 3))
 COL <- colorspace::rainbow_hcl(mcmc_pp$modeGplus[1], c = 80, l = 50)
+add_pred_lines <- function(pred) {
+  matplot(newdata$age, pred$fit, type = "l", col = COL, lwd = 2, lty = 1, add = TRUE)
+  matplot(newdata$age, pred$lwr, type = "l", col = COL, lwd = 1, lty = 2, add = TRUE)
+  matplot(newdata$age, pred$upr, type = "l", col = COL, lwd = 1, lty = 2, add = TRUE)
+}
 
-plot(c(18, 40), c(0, 3), type = "n", xlab = "age", ylab = expression(x * beta))
-for (g in 1:mcmc_pp$modeGplus[1]) {
-  lines(newdata$age, pred1$fit[, g], col = COL[g], lwd = 2)
-  lines(newdata$age, pred1$lwr[, g], col = COL[g], lty = 2, lwd = 1)
-  lines(newdata$age, pred1$upr[, g], col = COL[g], lty = 2, lwd = 1)
-}  
+plot(c(18, 40), c(0, 3), type = "n", main = "Linear predictor",
+     xlab = "age", ylab = expression(x * beta))
+add_pred_lines(pred1)
 legend("topleft", legend = 1:mcmc_pp$modeGplus[1], title = "Cluster", 
        col = COL, lty = 1, lwd = 2, bty = "n")
-plot(c(18, 40), c(0, 8), type = "n", xlab = "age", ylab = expression(exp(x * beta)))
-for (g in 1:mcmc_pp$modeGplus[1]) {
-  lines(newdata$age, pred2$fit[, g], col = COL[g], lwd = 2)
-  lines(newdata$age, pred2$lwr[, g], col = COL[g], lty = 2, lwd = 1)
-  lines(newdata$age, pred2$upr[, g], col = COL[g], lty = 2, lwd = 1)
-}
-plot(c(18, 40), c(0, 20), type = "n", xlab = "age",
-     ylab = expression(Y ~ "~" ~ Pois(exp(x * beta))))
-for (g in 1:mcmc_pp$modeGplus[1]) {
-  lines(newdata$age, pred3$fit[, g], col = COL[g], lwd = 2)
-  lines(newdata$age, pred3$lwr[, g], col = COL[g], lty = 2, lwd = 1)
-  lines(newdata$age, pred3$upr[, g], col = COL[g], lty = 2, lwd = 1)
-}    
+plot(c(18, 40), c(0, 8), type = "n", main = "Mean of the response",
+     xlab = "age", ylab = expression(exp(x * beta)))
+add_pred_lines(pred2)
+plot(c(18, 40), c(0, 20), type = "n", 
+     main = "Posterior predictive distribution of response",
+     xlab = "age", ylab = expression(Y ~ "~" ~ Pois(exp(x * beta))))
+add_pred_lines(pred3)
 
 ## ----psurvey-predict-income-and-ntrips, echo=FALSE, results=FALSE, fig.align="center", fig.width=10, fig.height=4, fig.cap="The estimated spline curves for income (left) and number of trips (right).", fig.pos="H", out.width="100%"----
 # psurvey[, "Uclustering"] <- mcmc_pp$clustering[psurvey$i, 1]
@@ -417,8 +427,7 @@ plot_num_vs_x_grouped(psurvey, "ntrips", x = "age",  id = "i", group = "Ucluster
 plot_cat_vs_x_grouped(psurvey, "satisfaction", x = "age", group = "Uclustering")
 
 ## ----psurvey-clustering-probabilities-and-deviance, echo=TRUE, results = FALSE----------
-pmcmc <- clustering_probabilities_and_deviance(
-    mcmc_pp, data = psurvey, id = "i",
+pmcmc <- clustering_probabilities_and_deviance(mcmc_pp, data = psurvey, id = "i",
     start = 1, end = mcmc_pp$iter, thin = 10, chains = 1, NGQ = 1)
 
 ## ----psurvey-clustering-probabilities-confusion, echo=TRUE, eval = TRUE-----------------
@@ -437,14 +446,11 @@ for (i in order(pmcmc$certainty[, 1])[1:4]) {
 }
 
 ## ----psurvey-probability-new-data, echo = TRUE, eval = TRUE, message = FALSE, warning = FALSE, results = FALSE----
-newdata <- data.frame(i = 501, 
-                      age = seq(19, 37, length.out = 10),
-                      income = seq(110, 180, length.out = 10),
-                      ntrips = 0:9,
-                      satisfaction = c(0, 0, 0, 1, 1, 1, 1, 2, 2, 2))
-mcmc_new <- clustering_probabilities_and_deviance(
-    mcmc_pp, data = newdata, id = "i", dynamic_prob = TRUE,
-    start = 1, end = mcmc_pp$iter, thin = 1, NGQ = 3)                                              
+newdata <- data.frame(i = 501, age = seq(19, 39, length.out = 10),
+    income = seq(110, 200, length.out = 10), ntrips = rep(1:5, each = 2),
+    satisfaction = c(0, 0, 0, 1, 1, 1, 1, 2, 2, 2))
+mcmc_new <- clustering_probabilities_and_deviance(mcmc_pp, data = newdata, id = "i", 
+    dynamic_prob = TRUE, start = 1, end = mcmc_pp$iter, thin = 10, NGQ = 3)                                            
 
 ## ----psurvey-probability-new-data-plot, echo = TRUE, eval = TRUE, fig.width=10, fig.height=5, fig.align="center", fig.cap="Posterior quantiles (2.5%, 50%, 97.5%) of clustering probabilities (dynamically in time) for newly observed respondent.", fig.pos="t", out.width="80%"----
 sum_new <- summary(as_coda(mcmc_new))$quantiles
@@ -454,7 +460,7 @@ upr <- matrix(sum_new[-c(1:2), "97.5%"], ncol = 3, byrow = FALSE)
 
 par(mfrow = c(1, 1), mar = c(4, 4, 0.5, 0.5))
 matplot(x = newdata$age, y = fit, type = "l", col = COL, lwd = 3, lty = 1, 
-        xlab = "Age", ylab = "Clustering probability")
+        xlab = "Age", ylab = "Clustering probability", las = 1)
 matplot(x = newdata$age, y = lwr, type = "l", col = COL, lwd = 2, lty = 2, add = TRUE)
 matplot(x = newdata$age, y = upr, type = "l", col = COL, lwd = 2, lty = 2, add = TRUE)
 legend("topleft", legend = 1:3, title = "Cluster", col = COL, lwd = 3, lty = 1, bty = "n")
